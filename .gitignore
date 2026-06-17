@@ -1,0 +1,6 @@
+browser_console.log
+*.log
+scratch/
+.gemini/
+__pycache__/
+*.pyc

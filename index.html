@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    (function() {
+      function sendLog(type, message, stack) {
+        fetch('/log', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type, message, stack })
+        }).catch(err => {});
+      }
+      window.onerror = function(message, source, lineno, colno, error) {
+        sendLog('ERROR', message + ' at ' + source + ':' + lineno + ':' + colno, error ? error.stack : '');
+        return false;
+      };
+      window.addEventListener('unhandledrejection', function(event) {
+        sendLog('UNHANDLED REJECTION', event.reason ? (event.reason.message || event.reason) : 'Promise rejected', event.reason ? event.reason.stack : '');
+      });
+      const orgLog = console.log;
+      const orgErr = console.error;
+      const orgWarn = console.warn;
+      console.log = function(...args) {
+        orgLog.apply(console, args);
+        sendLog('LOG', args.map(a => {
+          if (a instanceof Error) return a.message + '\n' + a.stack;
+          return typeof a === 'object' ? JSON.stringify(a) : String(a);
+        }).join(' '));
+      };
+      console.error = function(...args) {
+        orgErr.apply(console, args);
+        sendLog('ERROR', args.map(a => {
+          if (a instanceof Error) return a.message + '\n' + a.stack;
+          return typeof a === 'object' ? JSON.stringify(a) : String(a);
+        }).join(' '));
+      };
+      console.warn = function(...args) {
+        orgWarn.apply(console, args);
+        sendLog('WARN', args.map(a => {
+          if (a instanceof Error) return a.message + '\n' + a.stack;
+          return typeof a === 'object' ? JSON.stringify(a) : String(a);
+        }).join(' '));
+      };
+    })();
+  </script>
+  <title>Apex University - Student Result Dashboard</title>
+  
+  <!-- Styling -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- AUTHENTICATION GATEWAY OVERLAY -->
+  <div id="auth-gateway" class="auth-overlay">
+    <div class="auth-container">
+      
+      <!-- Brand Section (Left Side) -->
+      <div class="auth-brand-panel">
+        <div class="auth-brand-header">
+          <div class="auth-brand-logo">A</div>
+          <h2 class="auth-brand-title">Apex Academy</h2>
+        </div>
+        <p class="auth-brand-tagline">Academic Performance & Analytics Portal</p>
+        
+        <div class="auth-features-list">
+          <div class="auth-feature-item">
+            <div class="auth-feature-icon"><i data-lucide="line-chart"></i></div>
+            <div>
+              <h4>Performance Analytics</h4>
+              <p>Evaluate department GPAs, grade distributions, and attendance correlations.</p>
+            </div>
+          </div>
+          <div class="auth-feature-item">
+            <div class="auth-feature-icon"><i data-lucide="terminal"></i></div>
+            <div>
+              <h4>SQL Query Academy</h4>
+              <p>Practice writing and executing relational SQL statements on live rosters.</p>
+            </div>
+          </div>
+          <div class="auth-feature-item">
+            <div class="auth-feature-icon"><i data-lucide="shield"></i></div>
+            <div>
+              <h4>Administrative Access</h4>
+              <p>Import rosters via CSV and manage local database backup restoration.</p>
+            </div>
+          </div>
+        </div>
+        
+        <div class="auth-brand-footer">
+          &copy; 2026 Apex University Registrar Office
+        </div>
+      </div>
+      
+      <!-- Card Section (Right Side) with 3D Flip -->
+      <div class="auth-card-panel">
+        <div class="auth-card-flipper" id="auth-card-flipper">
+          
+          <!-- LOGIN CARD (FRONT) -->
+          <div class="auth-card auth-card-front">
+            <h3>Sign In</h3>
+            <p class="auth-subtitle">Enter credentials to access academic records.</p>
+            
+            <form id="login-form" onsubmit="return false;">
+              <div class="form-group">
+                <label for="login-email">Email Address</label>
+                <div class="input-with-icon">
+                  <i data-lucide="mail"></i>
+                  <input type="email" id="login-email" class="form-control" placeholder="admin@apex.edu" required value="admin@apex.edu">
+                </div>
+              </div>
+              
+              <div class="form-group">
+                <label for="login-password">Password</label>
+                <div class="input-with-icon">
+                  <i data-lucide="lock"></i>
+                  <input type="password" id="login-password" class="form-control" placeholder="••••••••" required value="admin">
+                </div>
+              </div>
+              
+              <button type="submit" class="btn btn-primary" id="btn-login-submit" style="width: 100%; justify-content: center; margin-top: 1rem;">
+                <span>Sign In</span> <i data-lucide="arrow-right"></i>
+              </button>
+            </form>
+            
+            <div class="auth-footer-prompt">
+              Don't have an account? <span id="go-to-signup" class="auth-link">Create Account</span>
+            </div>
+          </div>
+          
+          <!-- SIGN-UP CARD (BACK) -->
+          <div class="auth-card auth-card-back">
+            <h3>Create Account</h3>
+            <p class="auth-subtitle">Register a new profile in Apex Database.</p>
+            
+            <form id="signup-form" onsubmit="return false;">
+              <div class="form-row" style="display: flex; gap: 1rem;">
+                <div class="form-group" style="flex: 1;">
+                  <label for="signup-name">Full Name</label>
+                  <div class="input-with-icon">
+                    <i data-lucide="user"></i>
+                    <input type="text" id="signup-name" class="form-control" placeholder="Jane Doe" required>
+                  </div>
+                </div>
+                
+                <div class="form-group" style="flex: 1;">
+                  <label for="signup-email">Email Address</label>
+                  <div class="input-with-icon">
+                    <i data-lucide="mail"></i>
+                    <input type="email" id="signup-email" class="form-control" placeholder="jane@apex.edu" required>
+                  </div>
+                </div>
+              </div>
+              
+              <div class="form-group">
+                <label for="signup-password">Password</label>
+                <div class="input-with-icon">
+                  <i data-lucide="lock"></i>
+                  <input type="password" id="signup-password" class="form-control" placeholder="Min 4 characters" required minlength="4">
+                </div>
+              </div>
+              
+              <div class="form-row" style="display: flex; gap: 1rem;">
+                <div class="form-group" style="flex: 1;">
+                  <label for="signup-dept">Department</label>
+                  <select id="signup-dept" class="form-control" required style="width: 100%;">
+                    <option value="Computer Science">Computer Science</option>
+                    <option value="Data Science">Data Science</option>
+                    <option value="Cyber Security">Cyber Security</option>
+                    <option value="Software Engineering">Software Engineering</option>
+                  </select>
+                </div>
+                
+                <div class="form-group" style="flex: 1;">
+                  <label for="signup-semester">Semester</label>
+                  <input type="number" id="signup-semester" class="form-control" min="1" max="8" value="1" required>
+                </div>
+              </div>
+              
+              <button type="submit" class="btn btn-primary" id="btn-signup-submit" style="width: 100%; justify-content: center; margin-top: 1rem;">
+                <span>Register & Sign In</span> <i data-lucide="user-plus"></i>
+              </button>
+            </form>
+            
+            <div class="auth-footer-prompt">
+              Already have an account? <span id="go-to-login" class="auth-link">Sign In</span>
+            </div>
+          </div>
+          
+        </div>
+      </div>
+      
+    </div>
+  </div>
+
+  <div class="app-container">
+    
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">A</div>
+        <span class="brand-name">Apex Academy</span>
+      </div>
+      
+      <ul class="nav-menu">
+        <li class="nav-item active" data-tab="dashboard">
+          <button><i data-lucide="layout-dashboard"></i> <span>Dashboard</span></button>
+        </li>
+        <li class="nav-item" data-tab="sql-playground">
+          <button><i data-lucide="terminal"></i> <span>SQL Playground</span></button>
+        </li>
+        <li class="nav-item" data-tab="data-manager">
+          <button><i data-lucide="database-backup"></i> <span>Database Manager</span></button>
+        </li>
+      </ul>
+      
+      <div class="sidebar-footer" style="padding-top: 1rem; border-top: 1px solid var(--border-color);">
+        <div class="user-badge" style="width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+          <div style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
+            <div class="user-avatar" id="sidebar-user-avatar" style="flex-shrink: 0; width: 36px; height: 36px; border-radius: var(--radius-full); background: var(--border-color); display: flex; align-items: center; justify-content: center; border: 1px solid var(--color-primary-light); overflow: hidden;">
+              <i data-lucide="shield-check" style="color: var(--color-primary-light);"></i>
+            </div>
+            <div class="user-info" style="min-width: 0;">
+              <div class="user-name" id="sidebar-user-name" style="font-size: 0.85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Registrar Office</div>
+              <div class="user-role" id="sidebar-user-role" style="font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Administrator</div>
+            </div>
+          </div>
+          <button class="btn-logout" id="btn-logout" title="Log Out" style="background: none; border: none; color: var(--text-secondary); cursor: pointer; padding: 0.4rem; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); transition: var(--transition-fast);">
+            <i data-lucide="log-out" style="width: 18px; height: 18px;"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+    
+    <!-- Main Content Panel -->
+    <main class="main-content">
+      
+      <!-- Content Header -->
+      <header class="content-header">
+        <div class="header-title">
+          <h1 id="page-heading">Academic Performance Dashboard</h1>
+          <p id="page-subheading">Analyze student results, evaluate analytics, and perform custom SQL queries.</p>
+        </div>
+        <div class="header-actions">
+          <div class="theme-picker-container" style="display: flex; align-items: center; gap: 0.5rem; background: rgba(255, 255, 255, 0.03); padding: 0.4rem 0.8rem; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+            <i data-lucide="palette" style="width: 16px; height: 16px; color: var(--text-secondary);"></i>
+            <select id="theme-selector" class="filter-select" style="padding: 0.2rem 0.5rem; border: none; background: transparent; font-size: 0.85rem; font-weight: 600; cursor: pointer; outline: none; color: var(--text-primary);">
+              <option value="cyberpunk" style="background-color: var(--bg-surface); color: var(--text-primary);">🌌 Apex Midnight</option>
+              <option value="sunset" style="background-color: var(--bg-surface); color: var(--text-primary);">🌅 Sunset Rose</option>
+              <option value="emerald" style="background-color: var(--bg-surface); color: var(--text-primary);">🌲 Emerald Mint</option>
+              <option value="aurora" style="background-color: var(--bg-surface); color: var(--text-primary);">☀️ Light Aurora</option>
+            </select>
+          </div>
+          <button class="btn btn-secondary" id="btn-reset-db">
+            <i data-lucide="refresh-cw"></i> Reset Database
+          </button>
+        </div>
+      </header>
+
+      <!-- TAB: DASHBOARD -->
+      <div id="tab-dashboard" class="tab-content active">
+        
+        <!-- KPI Row -->
+        <section class="kpi-grid">
+          <div class="glass-card kpi-card">
+            <div class="kpi-details">
+              <div class="kpi-label">Total Students</div>
+              <div class="kpi-value" id="kpi-total-students">0</div>
+              <div class="kpi-trend positive"><i data-lucide="trending-up"></i> Registered</div>
+            </div>
+            <div class="kpi-icon"><i data-lucide="users"></i></div>
+          </div>
+          
+          <div class="glass-card kpi-card success">
+            <div class="kpi-details">
+              <div class="kpi-label">Average Class GPA</div>
+              <div class="kpi-value" id="kpi-avg-gpa">0.00</div>
+              <div class="kpi-trend positive"><i data-lucide="award"></i> Out of 4.0</div>
+            </div>
+            <div class="kpi-icon"><i data-lucide="graduation-cap"></i></div>
+          </div>
+          
+          <div class="glass-card kpi-card warning">
+            <div class="kpi-details">
+              <div class="kpi-label">Passing Rate</div>
+              <div class="kpi-value" id="kpi-passing-rate">0%</div>
+              <div class="kpi-trend" id="kpi-passing-trend"><i data-lucide="check-circle-2"></i> Score &ge; 50</div>
+            </div>
+            <div class="kpi-icon"><i data-lucide="check-square"></i></div>
+          </div>
+          
+          <div class="glass-card kpi-card">
+            <div class="kpi-details">
+              <div class="kpi-label">Avg Attendance</div>
+              <div class="kpi-value" id="kpi-avg-attendance">0%</div>
+              <div class="kpi-trend positive"><i data-lucide="calendar"></i> Lecture presence</div>
+            </div>
+            <div class="kpi-icon"><i data-lucide="user-check"></i></div>
+          </div>
+        </section>
+        
+        <!-- Interactive Filters Panel -->
+        <section class="glass-card filters-panel">
+          <div class="search-box">
+            <i data-lucide="search"></i>
+            <input type="text" id="search-student" placeholder="Search by name or ID...">
+          </div>
+          
+          <div class="filters-group">
+            <select class="filter-select" id="filter-dept">
+              <option value="">All Departments</option>
+              <option value="Computer Science">Computer Science</option>
+              <option value="Data Science">Data Science</option>
+              <option value="Cyber Security">Cyber Security</option>
+              <option value="Software Engineering">Software Engineering</option>
+            </select>
+            
+            <select class="filter-select" id="filter-semester">
+              <option value="">All Semesters</option>
+              <option value="1">Semester 1</option>
+              <option value="2">Semester 2</option>
+              <option value="3">Semester 3</option>
+              <option value="4">Semester 4</option>
+            </select>
+          </div>
+        </section>
+
+        <!-- Charts Layout Grid -->
+        <section class="dashboard-grid">
+          <div class="glass-card chart-card">
+            <div class="card-header">
+              <h2><i data-lucide="bar-chart-3"></i> Grade Distribution</h2>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-grade-dist"></canvas>
+            </div>
+          </div>
+          
+          <div class="glass-card chart-card">
+            <div class="card-header">
+              <h2><i data-lucide="pie-chart"></i> Departmental GPA Averages</h2>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-dept-gpa"></canvas>
+            </div>
+          </div>
+
+          <div class="glass-card chart-card" style="grid-column: 1 / -1;">
+            <div class="card-header">
+              <h2><i data-lucide="scatter-chart"></i> Attendance vs. GPA Correlation Analysis</h2>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-attendance-gpa-correlation"></canvas>
+            </div>
+          </div>
+        </section>
+        
+        <!-- Student Directory Table -->
+        <section class="glass-card table-card">
+          <div class="card-header" style="padding: 1.5rem 1.75rem 0.5rem 1.75rem;">
+            <h2><i data-lucide="list"></i> Student Academic Records</h2>
+          </div>
+          <div class="table-wrapper">
+            <table class="result-table">
+              <thead>
+                <tr>
+                  <th>Student ID</th>
+                  <th>Student Info</th>
+                  <th>Department</th>
+                  <th>Semester</th>
+                  <th>Average Marks</th>
+                  <th>GPA</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="student-table-body">
+                <!-- Dynamically generated rows -->
+              </tbody>
+            </table>
+          </div>
+          
+          <!-- Table Pagination -->
+          <div class="pagination">
+            <span id="page-indicator">Showing 1-10 of 40 records</span>
+            <div class="page-controls">
+              <button class="page-btn" id="btn-prev-page" disabled><i data-lucide="chevron-left"></i></button>
+              <button class="page-btn" id="btn-next-page"><i data-lucide="chevron-right"></i></button>
+            </div>
+          </div>
+        </section>
+        
+      </div>
+
+      <!-- TAB: SQL PLAYGROUND -->
+      <div id="tab-sql-playground" class="tab-content">
+        <div class="sql-layout">
+          
+          <!-- Schema Panel & Academy & History -->
+          <div style="display: flex; flex-direction: column; gap: 1.5rem; max-height: 750px; overflow-y: auto; padding-right: 0.25rem;">
+            <!-- Schema Panel -->
+            <div class="glass-card schema-panel" style="flex-shrink: 0; min-height: 250px;">
+              <div class="card-header" style="margin-bottom: 1rem;">
+                <h2><i data-lucide="table-2"></i> Database Schema</h2>
+              </div>
+              
+              <div class="schema-list" id="schema-viewer">
+                <!-- Dynamically generated tables & schemas -->
+              </div>
+            </div>
+            
+            <!-- SQL Academy Panel -->
+            <div class="glass-card sql-academy-panel" style="flex-shrink: 0;">
+              <div class="card-header" style="margin-bottom: 0.75rem;">
+                <h2><i data-lucide="graduation-cap" style="color: var(--color-primary-light);"></i> SQL Academy</h2>
+              </div>
+              <div class="academy-accordion" id="sql-academy-lessons">
+                
+                <div class="academy-lesson">
+                  <div class="lesson-header" onclick="toggleAcademyLesson(this)">
+                    <span>Lesson 1: Fetch Data (SELECT)</span>
+                    <i data-lucide="chevron-down" style="width:12px; height:12px;"></i>
+                  </div>
+                  <div class="lesson-content" style="display: none; padding: 0.5rem 0.25rem;">
+                    <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.4rem;">Retrieve rosters. Click to run:</p>
+                    <code class="lesson-query" onclick="loadLessonQuery(this)" style="display: block; font-family: var(--font-mono); font-size: 0.75rem; background: rgba(0,0,0,0.3); padding: 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); color: var(--color-secondary); cursor: pointer;">SELECT id, name, department FROM students;</code>
+                  </div>
+                </div>
+
+                <div class="academy-lesson">
+                  <div class="lesson-header" onclick="toggleAcademyLesson(this)">
+                    <span>Lesson 2: Filter Data (WHERE)</span>
+                    <i data-lucide="chevron-down" style="width:12px; height:12px;"></i>
+                  </div>
+                  <div class="lesson-content" style="display: none; padding: 0.5rem 0.25rem;">
+                    <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.4rem;">Find high-performing Computer Science students:</p>
+                    <code class="lesson-query" onclick="loadLessonQuery(this)" style="display: block; font-family: var(--font-mono); font-size: 0.75rem; background: rgba(0,0,0,0.3); padding: 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); color: var(--color-secondary); cursor: pointer;">SELECT s.id, s.name, r.gpa FROM students s JOIN results r ON s.id = r.student_id WHERE s.department = 'Computer Science' AND r.gpa >= 3.5;</code>
+                  </div>
+                </div>
+
+                <div class="academy-lesson">
+                  <div class="lesson-header" onclick="toggleAcademyLesson(this)">
+                    <span>Lesson 3: Aggregate Averages</span>
+                    <i data-lucide="chevron-down" style="width:12px; height:12px;"></i>
+                  </div>
+                  <div class="lesson-content" style="display: none; padding: 0.5rem 0.25rem;">
+                    <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.4rem;">Compute course grade averages:</p>
+                    <code class="lesson-query" onclick="loadLessonQuery(this)" style="display: block; font-family: var(--font-mono); font-size: 0.75rem; background: rgba(0,0,0,0.3); padding: 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); color: var(--color-secondary); cursor: pointer;">SELECT course_code, AVG(marks) AS average_score, MAX(marks) AS top_score FROM results GROUP BY course_code;</code>
+                  </div>
+                </div>
+
+                <div class="academy-lesson">
+                  <div class="lesson-header" onclick="toggleAcademyLesson(this)">
+                    <span>Lesson 4: Relational JOINs</span>
+                    <i data-lucide="chevron-down" style="width:12px; height:12px;"></i>
+                  </div>
+                  <div class="lesson-content" style="display: none; padding: 0.5rem 0.25rem;">
+                    <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.4rem;">Fetch grades along with instructor names:</p>
+                    <code class="lesson-query" onclick="loadLessonQuery(this)" style="display: block; font-family: var(--font-mono); font-size: 0.75rem; background: rgba(0,0,0,0.3); padding: 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); color: var(--color-secondary); cursor: pointer;">SELECT s.name, c.course_name, r.marks, c.instructor FROM students s JOIN results r ON s.id = r.student_id JOIN courses c ON r.course_code = c.course_code WHERE r.marks < 50;</code>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+            
+            <!-- Query History Panel -->
+            <div class="glass-card sql-history-container" style="flex-shrink: 0;">
+              <div class="sql-history-header">
+                <span><i data-lucide="history" style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;"></i> Query History</span>
+                <span id="btn-clear-history" style="cursor: pointer; font-size: 0.7rem; color: var(--color-danger); text-transform: none;">Clear All</span>
+              </div>
+              <div class="sql-history-list" id="sql-history-list">
+                <!-- Executed queries will append here -->
+              </div>
+            </div>
+          </div>
+          
+          <!-- Workspace panel (Editor + Output) -->
+          <div class="sql-workspace">
+            
+            <!-- Editor -->
+            <div class="sql-editor-container">
+              <div class="editor-header">
+                <div class="editor-title">
+                  <div class="editor-glow-dot"></div>
+                  <span>SQL QUERY CONSOLE</span>
+                </div>
+                <button class="btn btn-danger btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.75rem;" id="btn-clear-sql">
+                  Clear
+                </button>
+              </div>
+              
+              <div style="background: #0b0f19; padding: 1rem 1.5rem 0 1.5rem;">
+                <div class="sql-presets-scroll" id="presets-container">
+                  <!-- Preset SQL Query buttons -->
+                </div>
+              </div>
+              
+              <div class="sql-textarea-wrapper">
+                <textarea id="sql-input" placeholder="SELECT * FROM students LIMIT 5;" spellcheck="false"></textarea>
+              </div>
+              
+              <div class="editor-footer">
+                <span style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono)">
+                  Tables: students | courses | results | attendance
+                </span>
+                <button class="btn btn-primary" id="btn-run-sql">
+                  <i data-lucide="play" style="fill: white; width: 14px; height: 14px;"></i> Run Query
+                </button>
+              </div>
+            </div>
+            
+            <!-- Output Console -->
+            <div class="glass-card sql-output-container">
+              <div class="console-header">
+                <div class="console-title">
+                  <i data-lucide="terminal" style="color: var(--color-secondary);"></i> Output Terminal
+                </div>
+                <div class="sql-console-feedback" id="console-feedback"></div>
+                <div class="export-group" id="sql-export-group" style="display: none;">
+                  <button class="btn btn-secondary" id="btn-export-csv" style="padding: 0.35rem 0.65rem; font-size: 0.75rem;">
+                    <i data-lucide="download" style="width: 12px; height: 12px;"></i> CSV
+                  </button>
+                  <button class="btn btn-secondary" id="btn-export-json" style="padding: 0.35rem 0.65rem; font-size: 0.75rem;">
+                    <i data-lucide="copy" style="width: 12px; height: 12px;"></i> Copy JSON
+                  </button>
+                </div>
+              </div>
+              
+              <div id="console-output-wrapper" style="flex-grow: 1; display: flex; flex-direction: column;">
+                <div class="console-placeholder" id="console-placeholder">
+                  <i data-lucide="code-2"></i>
+                  <p>Write an SQL query above and click <strong>Run Query</strong>, or select one of the query presets to run analyses.</p>
+                </div>
+                
+                <div class="sql-table-output" id="sql-table-output" style="display: none;">
+                  <table class="result-table" id="sql-output-table">
+                    <thead id="sql-output-thead"></thead>
+                    <tbody id="sql-output-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+            
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: DATABASE MANAGER -->
+      <div id="tab-data-manager" class="tab-content">
+        <div class="glass-card">
+          <div class="card-header">
+            <h2><i data-lucide="plus-circle" style="color: var(--color-success)"></i> Add New Student & Grades</h2>
+          </div>
+          
+          <div class="form-layout">
+            <!-- Left form -->
+            <form id="add-student-form" onsubmit="return false;">
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="student-id-input">Student ID (Unique)</label>
+                  <input type="number" class="form-control" id="student-id-input" placeholder="e.g. 1041" required min="1000">
+                </div>
+                <div class="form-group">
+                  <label for="student-name-input">Full Name</label>
+                  <input type="text" class="form-control" id="student-name-input" placeholder="e.g. Marie Curie" required>
+                </div>
+              </div>
+              
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="student-email-input">Email Address</label>
+                  <input type="email" class="form-control" id="student-email-input" placeholder="e.g. marie.curie@university.edu" required>
+                </div>
+                <div class="form-group">
+                  <label for="student-dept-input">Department</label>
+                  <select class="form-control" id="student-dept-input" required>
+                    <option value="Computer Science">Computer Science</option>
+                    <option value="Data Science">Data Science</option>
+                    <option value="Cyber Security">Cyber Security</option>
+                    <option value="Software Engineering">Software Engineering</option>
+                  </select>
+                </div>
+              </div>
+              
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="student-semester-input">Semester</label>
+                  <input type="number" class="form-control" id="student-semester-input" required min="1" max="8" value="1">
+                </div>
+              </div>
+              
+              <h3 style="font-size: 0.95rem; font-weight: 700; margin: 1.5rem 0 1rem 0; color: var(--color-primary-light);">
+                Course Scores (Marks out of 100)
+              </h3>
+              
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="score-cs101">CS101 (Intro to CS)</label>
+                  <input type="number" class="form-control score-input" id="score-cs101" min="0" max="100" value="85" required>
+                </div>
+                <div class="form-group">
+                  <label for="score-ds201">DS201 (Data Structures)</label>
+                  <input type="number" class="form-control score-input" id="score-ds201" min="0" max="100" value="80" required>
+                </div>
+              </div>
+              
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="score-dbms301">DBMS301 (Databases)</label>
+                  <input type="number" class="form-control score-input" id="score-dbms301" min="0" max="100" value="75" required>
+                </div>
+                <div class="form-group">
+                  <label for="score-ai401">AI401 (Artificial Intelligence)</label>
+                  <input type="number" class="form-control score-input" id="score-ai401" min="0" max="100" value="90" required>
+                </div>
+              </div>
+              
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="score-eng102">ENG102 (Technical Writing)</label>
+                  <input type="number" class="form-control score-input" id="score-eng102" min="0" max="100" value="88" required>
+                </div>
+              </div>
+              
+              <div style="margin-top: 1.5rem;">
+                <button type="submit" class="btn btn-primary" id="btn-submit-student">
+                  <i data-lucide="database-backup"></i> Insert Database Record
+                </button>
+              </div>
+            </form>
+            
+            <!-- Bulk CSV Import Utility -->
+            <div class="glass-card" style="margin-top: 2rem; background: rgba(0, 0, 0, 0.2); border: 1px dashed var(--border-color);">
+              <div class="card-header" style="margin-bottom: 1rem;">
+                <h2><i data-lucide="upload-cloud" style="color: var(--color-secondary)"></i> Bulk Import Student Roster</h2>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 1rem;">
+                <p style="font-size: 0.825rem; color: var(--text-secondary);">
+                  Upload student grade CSV records. The system parses variables and inserts rows sequentially.
+                </p>
+                
+                <div class="csv-upload-wrapper" style="border: 2px dashed var(--border-color); padding: 1.25rem; text-align: center; border-radius: var(--radius-md); background: rgba(255,255,255,0.01);">
+                  <i data-lucide="file-spreadsheet" style="width: 28px; height: 28px; color: var(--text-muted); margin-bottom: 0.5rem; display: block; margin-left: auto; margin-right: auto;"></i>
+                  <label for="csv-file-input" style="cursor: pointer; display: inline-block; font-weight: 600; color: var(--color-primary-light); text-decoration: underline; font-size: 0.85rem;">
+                    Browse CSV File
+                  </label>
+                  <input type="file" id="csv-file-input" accept=".csv" style="display: none;">
+                  <span id="csv-filename" style="display: block; font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">No file selected</span>
+                </div>
+                
+                <div style="display: flex; gap: 0.75rem; justify-content: space-between;">
+                  <button class="btn btn-secondary" id="btn-download-csv-template" style="flex-grow: 1; padding: 0.6rem; font-size: 0.8rem;">
+                    <i data-lucide="download-cloud" style="width:14px; height:14px;"></i> CSV Template
+                  </button>
+                  <button class="btn btn-primary" id="btn-import-csv" style="flex-grow: 1; padding: 0.6rem; font-size: 0.8rem;" disabled>
+                    <i data-lucide="file-input" style="width:14px; height:14px;"></i> Import Data
+                  </button>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Right generated SQL panel -->
+            <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+              <h3 style="font-size: 0.95rem; font-weight: 700; color: var(--text-secondary);">
+                Underlying SQL Transaction Statements
+              </h3>
+              <p style="font-size: 0.825rem; color: var(--text-muted);">
+                Inserting a student generates standard SQL transaction scripts. The form fields mapped directly to the relational tables (`students` and `results` and `attendance`).
+              </p>
+              
+              <div>
+                <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted);">Students Table SQL Query</label>
+                <div class="sql-preview-box" id="sql-preview-students">INSERT INTO students VALUES ...</div>
+              </div>
+              
+              <div>
+                <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted);">Results Table SQL Queries</label>
+                <div class="sql-preview-box" id="sql-preview-results" style="height: 180px; overflow-y: auto;">INSERT INTO results VALUES ...</div>
+              </div>
+              
+              <!-- System Backup & Recovery Panel -->
+              <div class="glass-card" style="margin-top: 1rem; background: rgba(0, 0, 0, 0.2); border: 1px solid var(--border-color);">
+                <div class="card-header" style="margin-bottom: 0.75rem;">
+                  <h2><i data-lucide="archive" style="color: var(--color-warning);"></i> Database Backup / Recovery</h2>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                  <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.25rem;">
+                    Export active tables as structured `.sql` dump files, or upload backups to reload student registers.
+                  </p>
+                  
+                  <div style="display: flex; gap: 0.75rem;">
+                    <button class="btn btn-secondary" id="btn-export-backup" style="flex-grow: 1; padding: 0.6rem 1rem; font-size: 0.8rem;">
+                      <i data-lucide="save" style="width:14px; height:14px;"></i> Export Backup
+                    </button>
+                    
+                    <div style="position: relative; flex-grow: 1;">
+                      <input type="file" id="sql-restore-input" accept=".sql" style="display: none;">
+                      <button class="btn btn-primary" id="btn-trigger-restore" style="width: 100%; padding: 0.6rem 1rem; font-size: 0.8rem;">
+                        <i data-lucide="folder-open" style="width:14px; height:14px;"></i> Restore SQL
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- STUDENT DETAIL MODAL (ACADEMIC REPORT CARD) -->
+  <div class="modal-backdrop" id="student-modal-backdrop">
+    <div class="modal-card">
+      <button class="modal-close-btn" id="btn-close-modal"><i data-lucide="x"></i></button>
+      
+      <div class="modal-body" id="modal-report-card-content">
+        <!-- Dynmically loaded report card contents -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification System -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Local scripts -->
+  <script src="alasql.min.js"></script>
+  <script src="chart.umd.js"></script>
+  <script src="lucide.min.js"></script>
+  
+  <!-- App JS scripts -->
+  <script src="db.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
